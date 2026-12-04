@@ -49,6 +49,7 @@ function Layout() {
           <NavLink to="/" end>Home</NavLink>
           <NavLink to="/closet">My closet</NavLink>
           <NavLink to="/outfits"> My outfits</NavLink>
+          <NavLink to="/calendar">Calendar</NavLink>
         </nav>
         <div className="topbar-right">
             <Link to="/profile" className="profile-link">
