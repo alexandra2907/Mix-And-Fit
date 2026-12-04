@@ -36,6 +36,10 @@ function Closet() {
   const [editSource, setEditSource] = useState("");
   const [editFile, setEditFile] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [search, setSearch] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
+  const [filterSource, setFilterSource] = useState("");
+  const [filterPrice, setFilterPrice] = useState("all");
 
   useEffect(() => {
     const q = query(collection(db, "clothes"), where("ownerId", "==", user.uid));
@@ -54,6 +58,29 @@ function Closet() {
   const knownPrices = items.filter((i) => i.price !== null && i.price !== undefined);
   const total = knownPrices.reduce((sum, i) => sum + i.price, 0);
   const unknownCount = items.length - knownPrices.length;
+  const visibleItems = items.filter((item) => {
+  const matchesName = (item.name || "")
+    .toLowerCase()
+    .includes(search.trim().toLowerCase());
+  const matchesCategory = filterCategory === "" || item.category === filterCategory;
+  const matchesSource = filterSource === "" || item.source === filterSource;
+  const hasPrice = item.price !== null && item.price !== undefined;
+  const matchesPrice =
+    filterPrice === "all" ||
+    (filterPrice === "with" && hasPrice) ||
+    (filterPrice === "without" && !hasPrice);
+  return matchesName && matchesCategory && matchesSource && matchesPrice;
+});
+
+  const filtersActive =
+    search !== "" || filterCategory !== "" || filterSource !== "" || filterPrice !== "all";
+
+  function clearFilters() {
+    setSearch("");
+    setFilterCategory("");
+    setFilterSource("");
+    setFilterPrice("all");
+  }
 
   async function handleAdd(event) {
     event.preventDefault();
@@ -217,11 +244,66 @@ function Closet() {
         </div>
       )}
 
+      {items.length > 0 && (
+        <div className="card">
+          <div className="form-row">
+            <input
+              type="text"
+              placeholder="Search by name"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <select
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+            >
+              <option value="">All categories</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterSource}
+              onChange={(e) => setFilterSource(e.target.value)}
+            >
+              <option value="">All sources</option>
+              {SOURCES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterPrice}
+              onChange={(e) => setFilterPrice(e.target.value)}
+            >
+              <option value="all">With or without price</option>
+              <option value="with">Only with price</option>
+              <option value="without">Only without price</option>
+            </select>
+          </div>
+          {filtersActive && (
+            <div className="spaced">
+              <span className="muted">
+                Showing {visibleItems.length} of {items.length}{" "}
+              </span>
+              <button type="button" className="btn-ghost btn-small" onClick={clearFilters}>
+                Clear filters
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {items.length === 0 ? (
         <p className="empty">Your closet is empty. Add your first item above.</p>
+      ) : visibleItems.length === 0 ? (
+        <p className="empty">No items match your filters.</p>
       ) : (
         <div className="grid">
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <div className="card item-card" key={item.id}>
               {item.imageURL ? (
                 <img
