@@ -7,6 +7,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  updateDoc,
   where,
 } from "firebase/firestore";
 import { db } from "../firebase";
@@ -29,6 +30,12 @@ function Closet() {
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState(CATEGORIES[0]);
+  const [editSource, setEditSource] = useState("");
+  const [editFile, setEditFile] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
     const q = query(collection(db, "clothes"), where("ownerId", "==", user.uid));
@@ -83,6 +90,42 @@ function Closet() {
       await deleteDoc(doc(db, "clothes", id));
     } catch (err) {
       setError("Could not delete the item (" + err.code + ").");
+    }
+  }
+
+    function startEdit(item) {
+    setEditingId(item.id);
+    setEditName(item.name || "");
+    setEditCategory(item.category || CATEGORIES[0]);
+    setEditSource(item.source || "");
+    setEditFile(null);
+    setError("");
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setEditFile(null);
+  }
+
+  async function handleSaveEdit(event) {
+    event.preventDefault();
+    setError("");
+    setSavingEdit(true);
+    try {
+      const changes = {
+        name: editName.trim(),
+        category: editCategory,
+        source: editSource === "" ? null : editSource,
+      };
+      if (editFile) {
+        changes.imageURL = await uploadImage(editFile);
+      }
+      await updateDoc(doc(db, "clothes", editingId), changes);
+      cancelEdit();
+    } catch (err) {
+      setError("Could not save the changes: " + (err.message || err.code));
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -189,30 +232,76 @@ function Closet() {
               ) : (
                 <div className="item-photo">{item.name.charAt(0).toUpperCase()}</div>
               )}
-              <div className="item-body">
-                <h3>{item.name}</h3>
-                <span className="tag">{item.category}</span>
-                {item.source && <p className="muted source">{item.source}</p>}
-                <PriceEditor item={item} onError={setError} />
-                <div className="item-actions">
-                  {item.imageURL && (
+
+              {item.id === editingId ? (
+                <form className="item-body" onSubmit={handleSaveEdit}>
+                  <input
+                    type="text"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    required
+                  />
+                  <select
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value)}
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={editSource}
+                    onChange={(e) => setEditSource(e.target.value)}
+                  >
+                    <option value="">No source</option>
+                    {SOURCES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="muted">New photo (optional):</p>
+                  <PhotoPicker file={editFile} onChange={setEditFile} onError={setError} />
+                  <div className="item-actions">
+                    <button type="submit" className="btn-small" disabled={savingEdit}>
+                      {savingEdit ? "Saving..." : "Save"}
+                    </button>
+                    <button type="button" className="btn-ghost btn-small" onClick={cancelEdit}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="item-body">
+                  <h3>{item.name}</h3>
+                  <span className="tag">{item.category}</span>
+                  {item.source && <p className="muted source">{item.source}</p>}
+                  <PriceEditor item={item} onError={setError} />
+                  <div className="item-actions">
+                    {item.imageURL && (
+                      <button
+                        className="btn-ghost btn-small"
+                        onClick={() =>
+                          window.open(lensUrl(item.imageURL), "_blank", "noopener")
+                        }
+                      >
+                        Find online
+                      </button>
+                    )}
+                    <button className="btn-ghost btn-small" onClick={() => startEdit(item)}>
+                      Edit
+                    </button>
                     <button
                       className="btn-ghost btn-small"
-                      onClick={() =>
-                        window.open(lensUrl(item.imageURL), "_blank", "noopener")
-                      }
+                      onClick={() => handleDelete(item.id)}
                     >
-                      Find online
+                      Delete
                     </button>
-                  )}
-                  <button
-                    className="btn-ghost btn-small"
-                    onClick={() => handleDelete(item.id)}
-                  >
-                    Delete
-                  </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           ))}
         </div>
