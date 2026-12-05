@@ -1,13 +1,26 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { signOut, sendEmailVerification } from "firebase/auth";
-import { auth } from "../firebase";
+import { auth, db } from "../firebase";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { useAuth } from "../AuthContext";
 
 function Layout() {
   const { user } = useAuth();
   const [verified, setVerified] = useState(user.emailVerified);
   const [info, setInfo] = useState("");
+    const [pendingRequests, setPendingRequests] = useState(0);
+
+  // Count friend requests waiting for me (live)
+  useEffect(() => {
+    const q = query(collection(db, "friendRequests"), where("toUid", "==", user.uid));
+    return onSnapshot(
+      q,
+      (snap) =>
+        setPendingRequests(snap.docs.filter((d) => d.data().status === "pending").length),
+      () => {}
+    );
+  }, [user.uid]);
 
   // While the address is not verified, ask Firebase again every few seconds
   // and whenever the person comes back to this tab.
@@ -50,6 +63,11 @@ function Layout() {
           <NavLink to="/closet">My closet</NavLink>
           <NavLink to="/outfits"> My outfits</NavLink>
           <NavLink to="/calendar">Calendar</NavLink>
+            <NavLink to="/friends">
+              Friends
+              {pendingRequests > 0 && <span className="nav-badge">{pendingRequests}</span>}
+          </NavLink>
+          <NavLink to="/shared">Shared</NavLink>
         </nav>
         <div className="topbar-right">
             <Link to="/profile" className="profile-link">

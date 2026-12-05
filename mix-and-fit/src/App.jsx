@@ -10,6 +10,8 @@ import Closet from "./pages/Closet";
 import Profile from "./pages/Profile";
 import Outfits from "./pages/Outfits";
 import Calendar from "./pages/Calendar";
+import Friends from "./pages/Friends";
+import Shared from "./pages/Shared";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -38,6 +40,8 @@ function App() {
               <Route path="/closet" element={<Closet />} />
               <Route path="/outfits" element={<Outfits />} />
               <Route path="/calendar" element={<Calendar />} />
+              <Route path="/friends" element={<Friends />} />
+              <Route path="/shared" element={<Shared />} />
               <Route path="/profile" element={<Profile />} />
             </Route>
           </Routes>
