@@ -64,8 +64,8 @@ function Layout() {
           <NavLink to="/outfits"> My outfits</NavLink>
           <NavLink to="/calendar">Calendar</NavLink>
             <NavLink to="/friends">
-            Friends
-            {pendingRequests > 0 && <span className="nav-badge">{pendingRequests}</span>}
+              Friends
+              {pendingRequests > 0 && <span className="nav-badge">{pendingRequests}</span>}
           </NavLink>
           <NavLink to="/shared">Shared</NavLink>
         </nav>
