@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { signOut, sendEmailVerification } from "firebase/auth";
 import { auth, db } from "../firebase";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
@@ -9,7 +9,52 @@ function Layout() {
   const { user } = useAuth();
   const [verified, setVerified] = useState(user.emailVerified);
   const [info, setInfo] = useState("");
-    const [pendingRequests, setPendingRequests] = useState(0);
+  const [pendingRequests, setPendingRequests] = useState(0);
+
+  const location = useLocation();
+  const [sharedFromOthers, setSharedFromOthers] = useState([]);
+  const [lastSeen, setLastSeen] = useState(() => {
+    try {
+      const stored = localStorage.getItem("sharedSeen_" + user.uid);
+      if (stored) return Number(stored);
+      localStorage.setItem("sharedSeen_" + user.uid, String(Date.now()));
+    } catch {
+      // storage not available: nothing to remember
+    }
+    return Date.now();
+  });
+
+  // Outfits that friends shared with me (live)
+  useEffect(() => {
+    const q = query(
+      collection(db, "sharedOutfits"),
+      where("visibleTo", "array-contains", user.uid)
+    );
+    return onSnapshot(
+      q,
+      (snap) =>
+        setSharedFromOthers(
+          snap.docs.map((d) => d.data()).filter((s) => s.ownerId !== user.uid)
+        ),
+      () => {}
+    );
+  }, [user.uid]);
+
+  // While I'm on the Shared page, everything counts as seen
+  useEffect(() => {
+    if (location.pathname !== "/shared") return;
+    const now = Date.now();
+    setLastSeen(now);
+    try {
+      localStorage.setItem("sharedSeen_" + user.uid, String(now));
+    } catch {
+      // ignore
+    }
+  }, [location.pathname, sharedFromOthers, user.uid]);
+
+  const newShared = sharedFromOthers.filter(
+    (s) => (s.createdAt?.seconds || 0) * 1000 > lastSeen
+  ).length;
 
   // Count friend requests waiting for me (live)
   useEffect(() => {
@@ -67,7 +112,10 @@ function Layout() {
               Friends
               {pendingRequests > 0 && <span className="nav-badge">{pendingRequests}</span>}
           </NavLink>
-          <NavLink to="/shared">Shared</NavLink>
+          <NavLink to="/shared">
+            Shared
+            {newShared > 0 && <span className="nav-badge">{newShared}</span>}
+          </NavLink>
         </nav>
         <div className="topbar-right">
             <Link to="/profile" className="profile-link">
