@@ -7,6 +7,7 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import { auth } from "../firebase";
 import { sendWelcomeEmail } from "../email";
+import { savePublicProfile } from "../publicProfile";
 
 function friendlyError(code) {
   if (code === "auth/email-already-in-use") return "This email already has an account.";
@@ -28,7 +29,11 @@ function Register() {
     try {
       const result = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(result.user, { displayName: username });
-
+            try {
+        await savePublicProfile(result.user.uid, username);
+      } catch {
+        // written again the next time the name changes
+      }
       try {
         await sendEmailVerification(result.user);
       } catch  {

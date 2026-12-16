@@ -9,6 +9,7 @@ import {
 import { useAuth } from "../AuthContext";
 import { usePreferences, ACCENTS } from "../PreferencesContext";
 import { sendResetLink, sendEmailChangeLink } from "../authLinks";
+import { savePublicProfile } from "../publicProfile";
 
 function friendlyError(code) {
   if (code === "auth/wrong-password" || code === "auth/invalid-credential") {
@@ -55,6 +56,11 @@ function Profile() {
     }
     try {
       await updateProfile(user, { displayName: trimmed });
+            try {
+        await savePublicProfile(user.uid, trimmed);
+      } catch {
+        // the username itself was saved
+      }
       refresh();
       setNameMsg("Username saved.");
     } catch (err) {

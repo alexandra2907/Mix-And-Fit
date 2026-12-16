@@ -8,6 +8,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { auth, googleProvider } from "../firebase";
 import { sendWelcomeEmail } from "../email";
 import { useAuth } from "../AuthContext";
+import { savePublicProfile } from "../publicProfile";
 
 function Login() {
   const { notice, prefillEmail, clearNotice } = useAuth();
@@ -39,6 +40,11 @@ function Login() {
         } catch  {
           // ignore: the welcome email is a bonus
         }
+      }
+            try {
+        await savePublicProfile(result.user.uid, result.user.displayName);
+      } catch {
+        // not critical
       }
       clearNotice();
       navigate("/");
