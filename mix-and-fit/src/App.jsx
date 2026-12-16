@@ -3,15 +3,16 @@ import { AuthProvider, useAuth } from "./AuthContext";
 import { PreferencesProvider } from "./PreferencesContext";
 import ForgotPassword from "./pages/ForgotPassword";
 import Layout from "./components/Layout";
+import ReminderRunner from "./components/ReminderRunner";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
 import Closet from "./pages/Closet";
-import Profile from "./pages/Profile";
 import Outfits from "./pages/Outfits";
 import Calendar from "./pages/Calendar";
 import Friends from "./pages/Friends";
 import Shared from "./pages/Shared";
+import Profile from "./pages/Profile";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -32,6 +33,7 @@ function App() {
             <Route
               element={
                 <ProtectedRoute>
+                  <ReminderRunner />
                   <Layout />
                 </ProtectedRoute>
               }
