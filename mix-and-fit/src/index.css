@@ -505,3 +505,68 @@ button:hover, a.btn:hover {
   line-height: 18px;
   text-align: center;
 }
+
+
+.item-photo-img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  display: block;
+  padding: 6px;
+  box-sizing: border-box;
+  background: radial-gradient(circle at 50% 40%, var(--card), var(--soft));
+}
+
+.item-photo {
+  height: auto;
+  aspect-ratio: 1 / 1;
+}
+
+.clean-option {
+  margin: 6px 0 10px;
+}
+
+.photo-preview img {
+  object-fit: contain;
+  background: var(--soft);
+}
+
+.photo-preview img {
+  cursor: pointer;
+}
+
+.photo-preview-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.photo-editor {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.photo-editor-image {
+  width: 260px;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.photo-editor-tools {
+  flex: 1;
+  min-width: 220px;
+}
+
+.photo-editor-tools .row {
+  margin-bottom: 10px;
+}
