@@ -13,27 +13,52 @@ import {
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext";
 import { uploadImage, thumbnail, lensUrl } from "../cloudinary";
-import { SOURCES, formatPrice } from "../config";
+import {
+  CATEGORIES,
+  CATEGORY_GROUPS,
+  SOURCES,
+  asksForStore,
+  formatPrice,
+  sizesFor,
+  typesFor,
+} from "../config";
 import PhotoPicker from "../components/PhotoPicker";
 import PriceEditor from "../components/PriceEditor";
 
-const CATEGORIES = ["Tops", "Bottoms", "Dresses", "Outerwear", "Shoes", "Accessories"];
+// The category list, grouped (used by the add form, the edit form and the filters)
+function CategoryOptions() {
+  return CATEGORY_GROUPS.map((group) => (
+    <optgroup key={group.label} label={group.label}>
+      {group.categories.map((c) => (
+        <option key={c} value={c}>
+          {c}
+        </option>
+      ))}
+    </optgroup>
+  ));
+}
 
 function Closet() {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [name, setName] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0]);
+  const [type, setType] = useState("");
+  const [size, setSize] = useState("");
   const [price, setPrice] = useState("");
   const [priceUnknown, setPriceUnknown] = useState(false);
   const [source, setSource] = useState("");
+  const [store, setStore] = useState("");
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState(CATEGORIES[0]);
+  const [editType, setEditType] = useState("");
+  const [editSize, setEditSize] = useState("");
   const [editSource, setEditSource] = useState("");
+  const [editStore, setEditStore] = useState("");
   const [editFile, setEditFile] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [search, setSearch] = useState("");
@@ -58,19 +83,22 @@ function Closet() {
   const knownPrices = items.filter((i) => i.price !== null && i.price !== undefined);
   const total = knownPrices.reduce((sum, i) => sum + i.price, 0);
   const unknownCount = items.length - knownPrices.length;
+
+  // Stores used before, offered as suggestions while typing
+  const knownStores = [...new Set(items.map((i) => i.store).filter(Boolean))].sort();
+
   const visibleItems = items.filter((item) => {
-  const matchesName = (item.name || "")
-    .toLowerCase()
-    .includes(search.trim().toLowerCase());
-  const matchesCategory = filterCategory === "" || item.category === filterCategory;
-  const matchesSource = filterSource === "" || item.source === filterSource;
-  const hasPrice = item.price !== null && item.price !== undefined;
-  const matchesPrice =
-    filterPrice === "all" ||
-    (filterPrice === "with" && hasPrice) ||
-    (filterPrice === "without" && !hasPrice);
-  return matchesName && matchesCategory && matchesSource && matchesPrice;
-});
+    const words = [item.name, item.type, item.store].filter(Boolean).join(" ").toLowerCase();
+    const matchesText = words.includes(search.trim().toLowerCase());
+    const matchesCategory = filterCategory === "" || item.category === filterCategory;
+    const matchesSource = filterSource === "" || item.source === filterSource;
+    const hasPrice = item.price !== null && item.price !== undefined;
+    const matchesPrice =
+      filterPrice === "all" ||
+      (filterPrice === "with" && hasPrice) ||
+      (filterPrice === "without" && !hasPrice);
+    return matchesText && matchesCategory && matchesSource && matchesPrice;
+  });
 
   const filtersActive =
     search !== "" || filterCategory !== "" || filterSource !== "" || filterPrice !== "all";
@@ -80,6 +108,31 @@ function Closet() {
     setFilterCategory("");
     setFilterSource("");
     setFilterPrice("all");
+  }
+
+  // Changing the category clears the type, and the size if it no longer fits
+  function changeCategory(value) {
+    setCategory(value);
+    setType("");
+    const sizes = sizesFor(value);
+    if (!sizes || !sizes.includes(size)) setSize("");
+  }
+
+  function changeSource(value) {
+    setSource(value);
+    if (!asksForStore(value)) setStore("");
+  }
+
+  function changeEditCategory(value) {
+    setEditCategory(value);
+    setEditType("");
+    const sizes = sizesFor(value);
+    if (!sizes || !sizes.includes(editSize)) setEditSize("");
+  }
+
+  function changeEditSource(value) {
+    setEditSource(value);
+    if (!asksForStore(value)) setEditStore("");
   }
 
   async function handleAdd(event) {
@@ -93,17 +146,23 @@ function Closet() {
       }
       await addDoc(collection(db, "clothes"), {
         ownerId: user.uid,
-        name: name,
+        name: name.trim(),
         category: category,
+        type: type === "" ? null : type,
+        size: size === "" ? null : size,
         price: priceUnknown || price === "" ? null : Number(price),
         source: source === "" ? null : source,
+        store: asksForStore(source) && store.trim() !== "" ? store.trim() : null,
         imageURL: imageURL,
         createdAt: serverTimestamp(),
       });
+      // Faster adding: the category, source and store stay, because people
+      // usually add several items from the same place
       setName("");
+      setType("");
+      setSize("");
       setPrice("");
       setPriceUnknown(false);
-      setSource("");
       setFile(null);
     } catch (err) {
       setError("Could not save the item: " + (err.message || err.code));
@@ -120,11 +179,14 @@ function Closet() {
     }
   }
 
-    function startEdit(item) {
+  function startEdit(item) {
     setEditingId(item.id);
     setEditName(item.name || "");
     setEditCategory(item.category || CATEGORIES[0]);
+    setEditType(item.type || "");
+    setEditSize(item.size || "");
     setEditSource(item.source || "");
+    setEditStore(item.store || "");
     setEditFile(null);
     setError("");
   }
@@ -142,7 +204,11 @@ function Closet() {
       const changes = {
         name: editName.trim(),
         category: editCategory,
+        type: editType === "" ? null : editType,
+        size: editSize === "" ? null : editSize,
         source: editSource === "" ? null : editSource,
+        store:
+          asksForStore(editSource) && editStore.trim() !== "" ? editStore.trim() : null,
       };
       if (editFile) {
         changes.imageURL = await uploadImage(editFile);
@@ -156,9 +222,20 @@ function Closet() {
     }
   }
 
+  const addTypes = typesFor(category);
+  const addSizes = sizesFor(category);
+  const editTypes = typesFor(editCategory);
+  const editSizes = sizesFor(editCategory);
+
   return (
     <div>
       <h1>My closet</h1>
+
+      <datalist id="known-stores">
+        {knownStores.map((s) => (
+          <option key={s} value={s} />
+        ))}
+      </datalist>
 
       <div className="card">
         <form onSubmit={handleAdd}>
@@ -170,12 +247,8 @@ function Closet() {
               onChange={(e) => setName(e.target.value)}
               required
             />
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
+            <select value={category} onChange={(e) => changeCategory(e.target.value)}>
+              <CategoryOptions />
             </select>
             <input
               type="number"
@@ -192,7 +265,27 @@ function Closet() {
           </div>
 
           <div className="form-row2 spaced">
-            <select value={source} onChange={(e) => setSource(e.target.value)}>
+            {addTypes.length > 0 && (
+              <select value={type} onChange={(e) => setType(e.target.value)}>
+                <option value="">Type (optional)</option>
+                {addTypes.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            )}
+            {addSizes && (
+              <select value={size} onChange={(e) => setSize(e.target.value)}>
+                <option value="">Size (optional)</option>
+                {addSizes.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select value={source} onChange={(e) => changeSource(e.target.value)}>
               <option value="">Where did you get it? (optional)</option>
               {SOURCES.map((s) => (
                 <option key={s} value={s}>
@@ -200,6 +293,15 @@ function Closet() {
                 </option>
               ))}
             </select>
+            {asksForStore(source) && (
+              <input
+                type="text"
+                list="known-stores"
+                placeholder="Store or website (e.g. Zara)"
+                value={store}
+                onChange={(e) => setStore(e.target.value)}
+              />
+            )}
             <label className="check">
               <input
                 type="checkbox"
@@ -249,7 +351,7 @@ function Closet() {
           <div className="form-row">
             <input
               type="text"
-              placeholder="Search by name"
+              placeholder="Search by name, type or store"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -258,11 +360,7 @@ function Closet() {
               onChange={(e) => setFilterCategory(e.target.value)}
             >
               <option value="">All categories</option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
+              <CategoryOptions />
             </select>
             <select
               value={filterSource}
@@ -325,17 +423,33 @@ function Closet() {
                   />
                   <select
                     value={editCategory}
-                    onChange={(e) => setEditCategory(e.target.value)}
+                    onChange={(e) => changeEditCategory(e.target.value)}
                   >
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
+                    <CategoryOptions />
                   </select>
+                  {editTypes.length > 0 && (
+                    <select value={editType} onChange={(e) => setEditType(e.target.value)}>
+                      <option value="">No type</option>
+                      {editTypes.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {editSizes && (
+                    <select value={editSize} onChange={(e) => setEditSize(e.target.value)}>
+                      <option value="">No size</option>
+                      {editSizes.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <select
                     value={editSource}
-                    onChange={(e) => setEditSource(e.target.value)}
+                    onChange={(e) => changeEditSource(e.target.value)}
                   >
                     <option value="">No source</option>
                     {SOURCES.map((s) => (
@@ -344,6 +458,15 @@ function Closet() {
                       </option>
                     ))}
                   </select>
+                  {asksForStore(editSource) && (
+                    <input
+                      type="text"
+                      list="known-stores"
+                      placeholder="Store or website"
+                      value={editStore}
+                      onChange={(e) => setEditStore(e.target.value)}
+                    />
+                  )}
                   <p className="muted">New photo (optional):</p>
                   <PhotoPicker file={editFile} onChange={setEditFile} onError={setError} />
                   <div className="item-actions">
@@ -358,8 +481,18 @@ function Closet() {
               ) : (
                 <div className="item-body">
                   <h3>{item.name}</h3>
-                  <span className="tag">{item.category}</span>
-                  {item.source && <p className="muted source">{item.source}</p>}
+                  <div className="tags">
+                    <span className="tag">
+                      {item.category}
+                      {item.type ? " · " + item.type : ""}
+                    </span>
+                    {item.size && <span className="tag tag-size">Size {item.size}</span>}
+                  </div>
+                  {(item.source || item.store) && (
+                    <p className="muted source">
+                      {[item.source, item.store].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
                   <PriceEditor item={item} onError={setError} />
                   <div className="item-actions">
                     {item.imageURL && (
