@@ -570,3 +570,27 @@ button:hover, a.btn:hover {
 .photo-editor-tools .row {
   margin-bottom: 10px;
 }
+
+.form-row2 select {
+  min-width: 150px;
+}
+
+.form-row2 input[type="text"] {
+  width: auto;
+  min-width: 200px;
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.tag-size {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}

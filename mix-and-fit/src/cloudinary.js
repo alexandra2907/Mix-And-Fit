@@ -4,7 +4,7 @@ const UPLOAD_PRESET = "mixfit_unsigned";
 
 // Shrinks a photo before upload: at most 1200 px on the long side, JPEG quality 0.82
 async function compressImage(file) {
-    if (file.type === "image/png" || file.type === "image/webp") return file;
+if (file.type === "image/png" || file.type === "image/webp") return file;
   try {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
